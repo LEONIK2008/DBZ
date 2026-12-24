@@ -1,0 +1,108 @@
+{
+  "entities": {
+    "UserPublic": {
+      "title": "UserPublic",
+      "description": "Public player profile visible to other warriors (no PII).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "species": { "type": "string", "enum": ["earthborn", "astral", "celestial", "bioandroid"] },
+        "level": { "type": "number" },
+        "powerLevel": { "type": "number" },
+        "avatarColor": { "type": "string", "minLength": 4, "maxLength": 16 },
+        "bio": { "type": "string", "maxLength": 160 },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "displayName", "species", "level", "powerLevel", "avatarColor", "isPublic", "createdAt", "updatedAt"]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Private user account metadata isolated from public reads.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "mutedUserIds": { "type": "array" },
+        "blockedUserIds": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "email", "updatedAt"]
+    },
+    "CharacterSave": {
+      "title": "CharacterSave",
+      "description": "Persistent character progression, appearance, stats, quests, and equipment.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slotId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 28 },
+        "species": { "type": "string", "enum": ["earthborn", "astral", "celestial", "bioandroid"] },
+        "level": { "type": "number" },
+        "xp": { "type": "number" },
+        "currency": { "type": "number" },
+        "skillPoints": { "type": "number" },
+        "currentArea": { "type": "string", "enum": ["verdant", "desert", "metropolis", "frostfall", "skyrealm"] },
+        "appearance": { "type": "object" },
+        "stats": { "type": "object" },
+        "quests": { "type": "object" },
+        "inventory": { "type": "object" },
+        "unlockedForms": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "slotId", "name", "species", "level", "xp", "currency", "skillPoints", "currentArea", "appearance", "stats", "quests", "inventory", "unlockedForms", "createdAt", "updatedAt"]
+    },
+    "FriendEdge": {
+      "title": "FriendEdge",
+      "description": "Friend relationship record stored under the owner's user document.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "friendUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "friendName": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "friendSpecies": { "type": "string", "enum": ["earthborn", "astral", "celestial", "bioandroid"] },
+        "status": { "type": "string", "enum": ["accepted", "pending"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "friendUid", "friendName", "friendSpecies", "status", "createdAt"]
+    },
+    "PlayerReport": {
+      "title": "PlayerReport",
+      "description": "Chat moderation report submitted by an authenticated player.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "messageSnippet": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "targetId", "reason", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserPublic" },
+      "description": "Public warrior profile documents (no PII)."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "UserPrivate" },
+      "description": "Private PII and moderation preference documents restricted to owner."
+    },
+    "/users/{userId}/saves/{saveId}": {
+      "schema": { "$ref": "CharacterSave" },
+      "description": "Persistent character save slots owned by the player."
+    },
+    "/users/{userId}/friends/{friendId}": {
+      "schema": { "$ref": "FriendEdge" },
+      "description": "Owner-scoped friends list."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "PlayerReport" },
+      "description": "Moderation report queue (write-only for authenticated players)."
+    }
+  }
+}

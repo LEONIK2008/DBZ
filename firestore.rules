@@ -1,0 +1,188 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSpecies(val) {
+      return val is string && (val == 'earthborn' || val == 'astral' || val == 'celestial' || val == 'bioandroid');
+    }
+
+    function isValidArea(val) {
+      return val is string && (val == 'verdant' || val == 'desert' || val == 'metropolis' || val == 'frostfall' || val == 'skyrealm');
+    }
+
+    function isValidPublicProfile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'displayName', 'species', 'level', 'powerLevel', 'avatarColor', 'isPublic', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'displayName', 'species', 'level', 'powerLevel', 'avatarColor', 'bio', 'isPublic', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 32
+        && isValidSpecies(data.species)
+        && data.level is number && data.level >= 1 && data.level <= 999
+        && data.powerLevel is number && data.powerLevel >= 0 && data.powerLevel <= 99999999
+        && data.avatarColor is string && data.avatarColor.size() >= 4 && data.avatarColor.size() <= 16
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 160))
+        && data.isPublic is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateInfo(data, userId) {
+      return data.keys().hasAll(['ownerId', 'email', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'email', 'mutedUserIds', 'blockedUserIds', 'updatedAt'])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.email is string && data.email.size() <= 200
+        && (!('mutedUserIds' in data) || (data.mutedUserIds is list && data.mutedUserIds.size() <= 100 && (data.mutedUserIds.size() == 0 || data.mutedUserIds[0] is string)))
+        && (!('blockedUserIds' in data) || (data.blockedUserIds is list && data.blockedUserIds.size() <= 100 && (data.blockedUserIds.size() == 0 || data.blockedUserIds[0] is string)))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCharacterSave(data, userId, saveId) {
+      return data.keys().hasAll(['ownerId', 'slotId', 'name', 'species', 'level', 'xp', 'currency', 'skillPoints', 'currentArea', 'appearance', 'stats', 'quests', 'inventory', 'unlockedForms', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'slotId', 'name', 'species', 'level', 'xp', 'currency', 'skillPoints', 'currentArea', 'appearance', 'stats', 'quests', 'inventory', 'unlockedForms', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.slotId == saveId
+        && isValidId(data.slotId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 28
+        && isValidSpecies(data.species)
+        && data.level is number && data.level >= 1 && data.level <= 999
+        && data.xp is number && data.xp >= 0 && data.xp <= 99999999
+        && data.currency is number && data.currency >= 0 && data.currency <= 99999999
+        && data.skillPoints is number && data.skillPoints >= 0 && data.skillPoints <= 9999
+        && isValidArea(data.currentArea)
+        && data.appearance is map
+        && data.stats is map
+        && data.quests is map
+        && data.inventory is map
+        && data.unlockedForms is list && data.unlockedForms.size() <= 12 && (data.unlockedForms.size() == 0 || data.unlockedForms[0] is string)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFriendEdge(data, userId) {
+      return data.keys().hasAll(['ownerId', 'friendUid', 'friendName', 'friendSpecies', 'status', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'friendUid', 'friendName', 'friendSpecies', 'status', 'createdAt'])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.friendUid)
+        && data.friendName is string && data.friendName.size() >= 1 && data.friendName.size() <= 32
+        && isValidSpecies(data.friendSpecies)
+        && data.status is string && (data.status == 'accepted' || data.status == 'pending')
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll(['reporterId', 'targetId', 'reason', 'createdAt'])
+        && data.keys().hasOnly(['reporterId', 'targetId', 'reason', 'messageSnippet', 'createdAt'])
+        && data.reporterId == request.auth.uid
+        && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128
+        && data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 240
+        && (!('messageSnippet' in data) || (data.messageSnippet is string && data.messageSnippet.size() <= 240))
+        && data.createdAt is timestamp;
+    }
+
+    // Public warrior profiles (no PII)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (existing().isPublic == true || isOwner(userId));
+      allow list: if isSignedIn() && existing().isPublic == true;
+      allow create: if isVerified() && isOwner(userId) && isValidId(userId)
+        && isValidPublicProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isOwner(userId) && isValidId(userId)
+        && isValidPublicProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'species', 'level', 'powerLevel', 'avatarColor', 'bio', 'isPublic', 'updatedAt']);
+      allow delete: if false;
+
+      // Private PII & moderation preferences (strictly owner-only)
+      match /private/{docId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(docId);
+        allow list: if false;
+        allow create: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(docId)
+          && isValidPrivateInfo(incoming(), userId)
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(docId)
+          && isValidPrivateInfo(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'mutedUserIds', 'blockedUserIds', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      // Character saves (strictly owner-only)
+      match /saves/{saveId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(saveId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(saveId)
+          && isValidCharacterSave(incoming(), userId, saveId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(saveId)
+          && isValidCharacterSave(incoming(), userId, saveId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().slotId == existing().slotId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'species', 'level', 'xp', 'currency', 'skillPoints', 'currentArea', 'appearance', 'stats', 'quests', 'inventory', 'unlockedForms', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(saveId);
+      }
+
+      // Friends list (owner-scoped)
+      match /friends/{friendId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(friendId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(friendId)
+          && isValidFriendEdge(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(friendId)
+          && isValidFriendEdge(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().friendUid == existing().friendUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['friendName', 'friendSpecies', 'status']);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(friendId);
+      }
+    }
+
+    // Player reports (write-only for verified users)
+    match /reports/{reportId} {
+      allow read: if false;
+      allow create: if isVerified() && isValidId(reportId)
+        && isValidReport(incoming())
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

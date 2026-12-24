@@ -1,0 +1,6 @@
+{
+  "name": "DRAGONVERSE",
+  "description": "Original 3D anime-inspired open-world multiplayer fighting RPG featuring 5 interconnected biomes, full 3D flight, martial arts combos, Aether abilities, transformations, and real-time multiplayer.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
